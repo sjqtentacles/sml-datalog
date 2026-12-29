@@ -171,6 +171,18 @@ struct
       val () = check "recursive rule with its negation first"
                  (sameTupleSet ([["1"], ["2"], ["3"], ["4"]],
                                 evalMixed [reachBase, reachStep] "reach"))
+      (* not off(on), n(A), ..., n(H): the negation is false and must be
+         tested before the 40^8 joins that follow it. *)
+      val prunedRule =
+        { head = { pred = "out", args = [var "A"] },
+          body = D.Neg { pred = "off", args = [D.Const "on"] }
+                 :: List.map (fn v => D.Pos { pred = "n", args = [var v] })
+                      ["A", "B", "C", "D", "E", "F", "G", "H"] }
+      val prunedDb =
+        D.addFacts (D.addFacts D.empty "off" [["on"]])
+          "n" (List.tabulate (40, fn i => [Int.toString i]))
+      val () = check "a testable negation is not delayed past later joins"
+                 (sameTupleSet ([], D.query (D.evaluate [prunedRule] prunedDb) "out"))
 
       (* ---------------------------------------------------------- *)
       val () = section "stratify: dependency partitioning"
@@ -233,6 +245,13 @@ struct
                   D.Pos { pred = "q", args = [var "X"] }] }
       val () = checkRaises "negated-literal variable in no positive literal is still rejected"
                  (fn () => D.evaluate [unboundNegVarRule] (D.addFacts D.empty "q" [["a"]]))
+      val () = checkRaises "an unsafe leading negation is rejected even with no facts"
+                 (fn () => D.evaluate [unboundNegVarRule] D.empty)
+      val () = checkRaises "a leading negated wildcard is rejected even with no facts"
+                 (fn () => D.evaluate
+                    [{ head = { pred = "w", args = [var "X"] },
+                       body = [D.Neg { pred = "r", args = [var "_"] },
+                               D.Pos { pred = "q", args = [var "X"] }] }] D.empty)
     in
       Harness.run ()
     end

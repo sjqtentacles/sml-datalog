@@ -142,14 +142,14 @@ examples/
   demo.sml       transitive closure / family relations / negation walkthrough
 test/
   harness.sml    shared assertion harness
-  test.sml       27 checks against independently-computed reference sets
+  test.sml       30 checks against independently-computed reference sets
   entry.sml / main.sml
 tools/polybuild  Poly/ML build wrapper
 ```
 
 ## Tests
 
-27 deterministic checks: the database API (`addFact`/`addFacts`/`query`/
+30 deterministic checks: the database API (`addFact`/`addFacts`/`query`/
 `relations`, including dedup); the classic transitive-closure program
 (`edge`/`path`) on both an acyclic and a cyclic graph, checked against an
 independent list-fixpoint reachability reference computed directly in the
