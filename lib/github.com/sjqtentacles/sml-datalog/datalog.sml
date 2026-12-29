@@ -138,6 +138,13 @@ struct
                   ^ "(every rule must be range-restricted by at least one)")
     else ()
 
+  (* A negated literal can only be tested once its variables are bound, so
+     move each one after the rule's positive literals; the order within each
+     group is kept. *)
+  fun negationsLast (r : rule) : rule =
+    let val (pos, neg) = List.partition isPos (#body r)
+    in { head = #head r, body = pos @ neg } end
+
   (* All bindings of `body`, requiring that the literal at `targetIdx`
      (which must be positive) draws from `delta` while every other
      positive literal draws from `full`; negated literals always test
@@ -224,7 +231,8 @@ struct
       val assign = stratumAssign rules
       val maxStratum = List.foldl (fn ((_, s), acc) => Int.max (s, acc)) 0 assign
       fun stratumOf p = case List.find (fn (k, _) => k = p) assign of SOME (_, s) => s | NONE => 0
-      fun rulesInStratum k = List.filter (fn r => stratumOf (headPred r) = k) rules
+      val ordered = List.map negationsLast rules
+      fun rulesInStratum k = List.filter (fn r => stratumOf (headPred r) = k) ordered
     in
       List.foldl (fn (k, db) => evalStratum db (rulesInStratum k)) db0
         (List.tabulate (maxStratum + 1, fn i => i))

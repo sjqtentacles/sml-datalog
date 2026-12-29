@@ -134,6 +134,44 @@ struct
       val () = check "source = {a,d} (nodes with no incoming edge)"
                  (sameTupleSet ([["a"], ["d"]], D.query negResult "source"))
 
+      (* The order of a body's literals does not affect its meaning. *)
+      val sourceNegFirst =
+        { head = #head sourceRule, body = List.rev (#body sourceRule) }
+      val () = check "negated literal written first gives the same source"
+                 (sameTupleSet ([["a"], ["d"]],
+                    D.query (D.evaluate [nonSourceRule, sourceNegFirst] negDb) "source")
+                  handle D.UnsafeRule _ => false)
+      (* far(X,Z) :- not edge(X,Z), edge(X,Y), not blocked(Y), edge(Y,Z).
+         The second program is recursive with its negation in front, so that
+         the semi-naive delta positions are exercised too:
+         reach(X) :- start(X).  reach(Y) :- not blocked(Y), reach(X), edge(X,Y). *)
+      val farRule =
+        { head = { pred = "far", args = [var "X", var "Z"] },
+          body = [D.Neg { pred = "edge", args = [var "X", var "Z"] },
+                  D.Pos { pred = "edge", args = [var "X", var "Y"] },
+                  D.Neg { pred = "blocked", args = [var "Y"] },
+                  D.Pos { pred = "edge", args = [var "Y", var "Z"] }] }
+      val reachBase =
+        { head = { pred = "reach", args = [var "X"] },
+          body = [D.Pos { pred = "start", args = [var "X"] }] }
+      val reachStep =
+        { head = { pred = "reach", args = [var "Y"] },
+          body = [D.Neg { pred = "blocked", args = [var "Y"] },
+                  D.Pos { pred = "reach", args = [var "X"] },
+                  D.Pos { pred = "edge", args = [var "X", var "Y"] }] }
+      val mixedDb =
+        D.addFacts (D.addFacts (D.addFacts D.empty
+          "edge" [["1","2"], ["2","3"], ["1","3"], ["3","4"], ["4","5"], ["5","6"]])
+          "blocked" [["5"]])
+          "start" [["1"]]
+      fun evalMixed rules p =
+        D.query (D.evaluate rules mixedDb) p handle D.UnsafeRule _ => [["unsafe"]]
+      val () = check "negated literals before and between positive ones"
+                 (sameTupleSet ([["1","4"], ["2","4"], ["3","5"]], evalMixed [farRule] "far"))
+      val () = check "recursive rule with its negation first"
+                 (sameTupleSet ([["1"], ["2"], ["3"], ["4"]],
+                                evalMixed [reachBase, reachStep] "reach"))
+
       (* ---------------------------------------------------------- *)
       val () = section "stratify: dependency partitioning"
       val () = checkInt "pure-positive program (edge/path) needs only 1 stratum"
@@ -189,6 +227,12 @@ struct
           body = [D.Pos { pred = "q", args = [var "X"] }] }
       val () = checkRaises "head variable not bound by any positive body literal is rejected"
                  (fn () => D.evaluate [unboundHeadVarRule] (D.addFacts D.empty "q" [["a"]]))
+      val unboundNegVarRule =
+        { head = { pred = "w", args = [var "X"] },
+          body = [D.Neg { pred = "r", args = [var "Y"] },
+                  D.Pos { pred = "q", args = [var "X"] }] }
+      val () = checkRaises "negated-literal variable in no positive literal is still rejected"
+                 (fn () => D.evaluate [unboundNegVarRule] (D.addFacts D.empty "q" [["a"]]))
     in
       Harness.run ()
     end
