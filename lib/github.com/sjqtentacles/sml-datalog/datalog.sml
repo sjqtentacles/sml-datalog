@@ -138,6 +138,34 @@ struct
                   ^ "(every rule must be range-restricted by at least one)")
     else ()
 
+  (* A negated literal can only be tested once its variables are bound, so
+     delay each one just until the positive literals before it bind them all.
+     One that is testable where it stands stays there and prunes the join as
+     early as written, and so does one that no positive literal ever makes
+     testable, which then raises UnsafeRule when it is reached. *)
+  fun delayNegations (r : rule) : rule =
+    let
+      fun bindable (Var "_") = false
+        | bindable _ = true
+      fun boundBy vars lit =
+        List.all (fn Var x => List.exists (fn y => y = x) vars | Const _ => true)
+                 (#args (litAtom lit))
+      fun varsOf lit =
+        List.mapPartial (fn Var x => SOME x | Const _ => NONE)
+                        (List.filter bindable (#args (litAtom lit)))
+      val allVars = List.concat (List.map varsOf (List.filter isPos (#body r)))
+      fun go (_, waiting, []) = waiting
+        | go (vars, waiting, lit :: rest) =
+            if isPos lit then
+              let
+                val vars = varsOf lit @ vars
+                val (ready, waiting) = List.partition (boundBy vars) waiting
+              in lit :: ready @ go (vars, waiting, rest) end
+            else if boundBy vars lit orelse not (boundBy allVars lit)
+            then lit :: go (vars, waiting, rest)
+            else go (vars, waiting @ [lit], rest)
+    in { head = #head r, body = go ([], [], #body r) } end
+
   (* All bindings of `body`, requiring that the literal at `targetIdx`
      (which must be positive) draws from `delta` while every other
      positive literal draws from `full`; negated literals always test
@@ -224,7 +252,8 @@ struct
       val assign = stratumAssign rules
       val maxStratum = List.foldl (fn ((_, s), acc) => Int.max (s, acc)) 0 assign
       fun stratumOf p = case List.find (fn (k, _) => k = p) assign of SOME (_, s) => s | NONE => 0
-      fun rulesInStratum k = List.filter (fn r => stratumOf (headPred r) = k) rules
+      val ordered = List.map delayNegations rules
+      fun rulesInStratum k = List.filter (fn r => stratumOf (headPred r) = k) ordered
     in
       List.foldl (fn (k, db) => evalStratum db (rulesInStratum k)) db0
         (List.tabulate (maxStratum + 1, fn i => i))

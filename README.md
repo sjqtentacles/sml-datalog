@@ -142,21 +142,22 @@ examples/
   demo.sml       transitive closure / family relations / negation walkthrough
 test/
   harness.sml    shared assertion harness
-  test.sml       23 checks against independently-computed reference sets
+  test.sml       30 checks against independently-computed reference sets
   entry.sml / main.sml
 tools/polybuild  Poly/ML build wrapper
 ```
 
 ## Tests
 
-23 deterministic checks: the database API (`addFact`/`addFacts`/`query`/
+30 deterministic checks: the database API (`addFact`/`addFacts`/`query`/
 `relations`, including dedup); the classic transitive-closure program
 (`edge`/`path`) on both an acyclic and a cyclic graph, checked against an
 independent list-fixpoint reachability reference computed directly in the
 test file (no use of the Datalog engine); a family-relations program
 (`parent` -> `grandparent`/`ancestor`) checked the same way; the
 `source`/`nonSource` "nodes with no incoming edge" stratified-negation
-example, checked against a hand-computed expected set; `stratify`'s
+example, checked against a hand-computed expected set; negated literals
+written before the positive ones that bind their variables; `stratify`'s
 dependency-partitioning output on pure-positive and negation programs; and
 error paths -- direct and mutual (odd-cycle) non-stratifiable programs
 rejected by both `stratify` and `evaluate`, plus unsafe rules (no positive
